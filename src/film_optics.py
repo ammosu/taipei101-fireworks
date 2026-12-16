@@ -9,6 +9,7 @@ import numpy as np
 import cv2
 
 import film_sparks as sparks
+import variant
 sys.modules['sparks'] = sparks
 from film_flight import PEAK, ease
 from develop import haze, visibility_fn
@@ -25,7 +26,7 @@ from film_silver import silver_wash
 # face remains on the windward side of the plume, even in the long shot.
 wakes.WIND = (-1.,15.5,3.)
 smoke.LOW = np.array([-120., -126., 72.])
-smoke.SIZE = np.array([342., 360., 450.])
+smoke.SIZE = np.array([342., 360., 450.+18.*np.ceil(max(0.,variant.RISE)/18.)])
 smoke.BINS = (smoke.SIZE/smoke.TILE).astype(int)
 _wind = smoke.wind
 
@@ -76,6 +77,13 @@ def mix_clouds(rgb,depth,normal,cam,t):
     return emitted,vis
 
 
+def plain(rgb):
+    """Neutral display transform for the studio and wireframe passes."""
+    x = np.maximum(rgb,0.)
+    x = x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)
+    return np.uint8(np.clip(x,0.,1.)**(1/2.2)*255.+.5)
+
+
 def expose(cam,path):
     start = perf_counter()
     t = cam['time']
@@ -83,18 +91,24 @@ def expose(cam,path):
     assert depth.shape == (cam['height'],cam['width'])
     dist = np.linalg.norm(np.subtract(cam['eye'], (0,0,268)))
     long_lens = ease((dist-120)/1730.)
+    if variant.V['look']!='film':
+        return plain(rgb)
     silver_wash(rgb,depth,normal,cam)
     haze(rgb,depth,cam,'wide')
     rgb *= 1.-.55*long_lens
+    clean = rgb.copy()
     emitted,vis = mix_clouds(rgb,depth,normal,cam,t)
+    if not variant.V['smoke']:
+        rgb, emitted = clean, np.zeros_like(emitted)
     first = perf_counter()
     rgb = sparks.bokeh(rgb,cam['coc'])
-    trails = sparks.render(cam,depth,visibility_fn(depth,cam,vis),'wide',t)
+    trails = sparks.render(cam,depth,visibility_fn(depth,cam,vis),'wide',t) if variant.V['fireworks'] and variant.V['trails'] else np.zeros_like(rgb)
     rgb += trails*(1.+.73*long_lens)
     rgb += airlight(trails+emitted*.47,cam)*.98
     second = perf_counter()
     pos,vel = sparks.target(t)
-    rgb = pellet.apply(rgb,cam,pos,vel,t-PEAK)
+    if variant.V['fireworks'] and not variant.V['camera']:
+        rgb = pellet.apply(rgb,cam,pos,vel,t-PEAK)
     third = perf_counter()
     picture = capture(rgb,cam,long_lens)
     print('passes',*(round(b-a,3) for a,b in zip([start,first,second,third],

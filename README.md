@@ -8,7 +8,7 @@
 
 [![台北 101 煙火](docs/opening.jpg)](../../releases/latest)
 
-**[下載 1080p 有聲影片與 Blender 檔](../../releases/latest)**
+**[下載兩支 1080p 有聲影片與 Blender 檔](../../releases/latest)**
 
 ## Blender 模型
 
@@ -57,6 +57,43 @@ Astra 會自己寫程式、在背景啟動 Blender 算圖、看結果再修改�
 | 8.5–14 | 拉近、繞塔，煙火懸在空中 |
 | 14–17.5 | 靠近一根光條的亮頭，慢慢恢復時間 |
 | 17.5–19 | 亮頭掠過鏡頭，煙火繼續 |
+
+## 只改參數
+
+同一個場景、同一個鏡頭、同一瞬間，只改程式的參數再重新算圖。這支 18.9 秒的短片 `taipei101_breakdown_1080p.mp4` 把過程排在一起：先換煙火，再一層層拆到線框，最後裝回去。
+
+| 改煙火 | 逐層拆開 |
+|---|---|
+| ![](docs/variants.jpg) | ![](docs/layers.jpg) |
+
+參數在 [`src/variant.py`](src/variant.py)，用環境變數 `TAIPEI101_VARIANT` 傳入 JSON。不設定時就是原片。
+
+| 參數 | 預設 | 作用 |
+|---|---|---|
+| `tint` | `null` | 長條煙火的顏色（linear RGB），雲和煙的顏色會跟著變 |
+| `kind` | `"bar"` | 改成 `"sphere"` 時，長條換成圓球煙火 |
+| `dense` | `1` | 長條的密度，影片用 `3` |
+| `sections` | `8` | 塔身節數，每節 8 層樓，煙火和燈光會跟著增加 |
+| `trails`、`smoke`、`fireworks` | `true` | 關掉光條、煙霧，或整場煙火 |
+| `look` | `"film"` | `"clay"` 是素模，`"wire"` 是線框 |
+
+例如把暫停的那一格改成紫色，結果在 `.work/film/violet/0204.png`：
+
+```powershell
+$env:TAIPEI101_VARIANT = '{"tint":[0.42,0.10,1.0]}'
+python -B src/film.py study --tag violet -w 1920 -s 42 --pick 204
+Remove-Item Env:TAIPEI101_VARIANT
+```
+
+重做整支短片（開頭沿用原片畫格，所以要先算完原片）：
+
+```powershell
+python -B breakdown/make_video.py    # 1080p，約 30 分鐘
+python -B breakdown/make_sound.py
+ffmpeg -i out/breakdown_1920.mp4 -i out/breakdown.wav -c:v copy -c:a aac -b:a 256k out/taipei101_breakdown_1080p.mp4
+```
+
+字幕、轉場的白線和淡出是後製疊加，其餘畫面都是算圖結果。拆開與裝回的順序是為了展示而編排的，不是實際的建模順序。參數層和這支短片由 Claude Code 製作。
 
 ## 製作方式
 

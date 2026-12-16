@@ -149,6 +149,9 @@ def score(frame):
 
 
 def camera(frame,width):
+    import variant
+    if variant.V['camera']:
+        return variant.fixed_camera(width,frame)
     film = frame/FPS
     t = score(frame)
     size = width,width*9//16

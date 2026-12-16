@@ -15,6 +15,7 @@ from film_flight import PEAK, COUNT, HOLD_LAST, camera
 import scene
 import show
 import film_trim
+import variant
 
 
 def poses(s, width):
@@ -95,6 +96,9 @@ def build(job):
     import city
     city.build()
     print('Geometry ready',round(perf_counter()-start,2),flush=True)
+    if variant.V['look']!='film':
+        import studio
+        studio.dress(s,variant.V['look'])
     layer = s.view_layers[0]
     layer.pass_alpha_threshold = 0.
     layer.use_pass_z = True
@@ -114,6 +118,10 @@ def build(job):
         s.frame_set(k+1)
         cam = camera(k,width)
         lights.set_time(cam['time'])
+        if variant.V['look']!='film':
+            for obj in s.objects:
+                if obj.type=='LIGHT' and obj.data.type!='SUN' or obj.name.startswith('Show •'):
+                    obj.hide_render = True
         r.use_motion_blur = k>HOLD_LAST
         r.motion_blur_shutter = cam['shutter']
         s.cycles.samples = samples

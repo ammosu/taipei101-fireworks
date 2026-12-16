@@ -5,6 +5,7 @@ import numpy as np
 from mathutils import Vector
 
 import sparks
+import variant
 from optics import SHUTTER
 
 
@@ -148,7 +149,7 @@ def lights(scene, t):
     deck = (1.,.887,.722)
     if hasattr(sparks,'facade'):
         deck = tuple(7.*c for c in sparks.facade(t))
-    for i in range(9):
+    for i in range(variant.LEVELS):
         z = 117.6 + 33.6*i
         for x,y in [(1,0),(0,1),(-1,0),(0,-1)]:
             r = 25.94 if i else 24.1

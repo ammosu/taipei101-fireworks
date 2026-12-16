@@ -13,6 +13,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+import variant
+
 
 GOLD = (1., .54, .177)
 STRAW = (1., .71, .43)
@@ -125,14 +127,16 @@ VIOLET = (.66, .20, 1.)
 MINT = (.30, 1., .42)
 LIME = (.62, 1., .12)
 WHITE = (1., .93, .84)
-MODERN = {'bar','thick','split','field','crackle','flower','strobe'}
+MODERN = {'sphere','bar','thick','split','field','crackle','flower','strobe'}
 
 # The score is a chain of short phrases, each with its own kind of firework.
 # Long comets usually travel with a second, smaller effect.
 # kind, start, delay per ledge, order, elevation, side lean, speed, tints,
 # strength, positions across each face (1 is the corner), ledges
 TRIO, PAIR, CORNERS, FIVE = (-.62,0.,.62,1.), (-.36,.36,1.), (1.,), (-.74,-.37,0.,.37,.74,1.)
-ALL, THIRDS, REST = range(9), (1,4,7), (0,2,3,5,6,8)
+ALL = range(variant.LEVELS)
+THIRDS = tuple(i for i in ALL if i%3==1)
+REST = tuple(i for i in ALL if i%3!=1)
 WAVES = (
     # amber comets through a field of blue stars
     ('bar',     2.98, .035, 'up',    .66, .50, 98., (AMBER, AMBER), 1.00, TRIO, ALL),
@@ -183,6 +187,8 @@ def glow():
 def events(time):
     """Every charge ignited by this instant, with the older drifting trails."""
     result = []
+    if not variant.V['fireworks']:
+        return ()
     if time >= HERO_LAUNCH:
         result.append(Event(HERO_P,HERO_V,time-HERO_LAUNCH,HERO_COLOR,1.47,6,'final',HERO_EVENT))
 
@@ -192,13 +198,16 @@ def events(time):
 
     for w,(style,start,delay,order,lift,lean,speed,tints,power,places,ledges) in enumerate(WAVES):
         for level in ledges:
-            beat = time-start-delay*(8-level if order=='down' else level)
+            beat = time-start-delay*(variant.LEVELS-1-level if order=='down' else level)
             if beat < -.1:
                 continue
             for side in range(4):
                 a = .5*pi*side
                 x, y = cos(a), sin(a)
                 sites = places if level or places==CORNERS else (-.612,.612,1.)
+                if variant.V['dense']>1 and style in ('bar','split'):
+                    n = variant.V['dense']*(len(sites)-1)
+                    sites = tuple(-.9+1.8*(i+.5)/n for i in range(n))+(1.,)
                 for slot,fraction in enumerate(sites):
                     seed = 500000+w*1000+level*100+side*10+slot
                     r = Random(seed*7+31)
@@ -222,6 +231,16 @@ def events(time):
                     s = speed*(1.-.012*level)*r.uniform(.88,1.08)
                     turn += r.gauss(0.,.05)
                     tint = tints[(0 if corner else slot)%len(tints)]
+                    if variant.V['tint'] and style in ('bar','split'):
+                        tint = tuple(variant.V['tint'])
+                    if variant.V['kind']=='sphere' and style in ('bar','split'):
+                        # Round shells open clear of the wall, two per face and ledge.
+                        if w==FINALE and slot==1+2*(level%2):
+                            out = np.array([sin(a),-cos(a),0.])
+                            right = np.array([cos(a),sin(a),0.])
+                            p = out*(72.+r.uniform(-9.,12.))+right*(fraction*95.)+np.array([0.,0.,134.+33.6*level+r.uniform(-9.,9.)])
+                            add(p,out*2.,.60+r.uniform(-.10,.10),tint,2.2,level,'sphere',seed)
+                        continue
                     add((u*x+v*y,u*y-v*x,118.+33.6*level),
                         (s*cos(el)*sin(a+turn),-s*cos(el)*cos(a+turn),s*sin(el)),
                         age,tint,power*(1.12 if corner else .92)*r.lognormvariate(-.05,.30),level,style,seed)
@@ -232,8 +251,8 @@ def events(time):
             a = 2*pi*(i+.5)/count
             el = lift+r.gauss(0.,.03)
             s = speed*r.uniform(.94,1.06)
-            add((5.7*cos(a),5.7*sin(a),457.65),(s*cos(el)*cos(a),s*cos(el)*sin(a),s*sin(el)),
-                time-start-r.uniform(0.,.03),tint,1.,9,'bar',seed)
+            add((5.7*cos(a),5.7*sin(a),457.65+variant.RISE),(s*cos(el)*cos(a),s*cos(el)*sin(a),s*sin(el)),
+                time-start-r.uniform(0.,.03),tuple(variant.V['tint'] or tint),1.,variant.LEVELS,'bar',seed)
     for k,(start,level,corner,rays) in enumerate(STARS):
         for side in range(4):
             a = .5*pi*side+(pi/4 if corner else 0.)
@@ -308,6 +327,8 @@ def _modern(e):
             yield _tips(group,g)
     elif e.style == 'thick':
         yield _thick(e,g)
+    elif e.style == 'sphere':
+        yield _sphere(e,g)
     elif e.style == 'split':
         group = _bar(e,.46+.10*g.random(),.62)
         yield group
@@ -326,6 +347,19 @@ def _thick(e,g):
                  g.uniform(.72,.98,n),np.full(n,1.12),np.asarray(e.tint)*g.uniform(.92,1.05,(n,1)),
                  BAR_ENERGY*e.power*np.r_[.85,g.uniform(.16,.50,n-1)],g.uniform(.20,.36,n),
                  np.uint32(e.seed*100)+np.arange(n,dtype='u4'),np.r_[.12,g.uniform(.25,.75,n-1)],np.zeros(n))
+
+
+def _sphere(e,g):
+    """A peony: even spokes from one point, each with a short glowing tail."""
+    n = 130
+    z = 1.-2.*(np.arange(n)+.5)/n
+    q = np.arange(n)*2.39996+g.uniform(0.,2*pi)
+    s = np.sqrt(1.-z*z)
+    d = np.stack((s*np.cos(q),s*np.sin(q),z),1)
+    v = d*66.*g.uniform(.95,1.05,(n,1))+np.asarray(e.velocity)
+    return Stars(np.tile(np.asarray(e.origin),(n,1)),v,np.full(n,e.age),g.uniform(1.0,1.4,n),np.full(n,1.1),
+                 np.asarray(e.tint)*g.uniform(.9,1.08,(n,1)),1.5*g.lognormal(-.05,.25,n),g.uniform(.22,.34,n),
+                 np.uint32(e.seed*100)+np.arange(n,dtype='u4'),np.full(n,.12),np.zeros(n))
 
 
 def _crossette(parent,g):

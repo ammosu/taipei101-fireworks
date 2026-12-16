@@ -48,8 +48,10 @@ def numbers(description):
 def recipe(geometry=False):
     """Identify the rendering code, independent of filesystem timestamps."""
     depends = ('film_district','film_grid','film_skyline','film_plate','film_flight',
-               'film_sparks','film_trim','optics','city','scene','show','tower','skylight')
+               'variant','studio','breakdown','film_sparks','film_trim','optics','city','scene','show','tower','skylight')
     digest = hashlib.sha256()
+    import variant
+    digest.update(json.dumps(variant.V,sort_keys=True).encode())
     for path in sorted(SRC.glob('*.py')):
         if path.stem in ('film_check','film_recovery','archive','packed_smoke'):
             continue

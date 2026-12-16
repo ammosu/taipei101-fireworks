@@ -8,6 +8,7 @@ import math
 import random
 
 import bpy
+import variant
 from tower_geometry import Part
 from tower_crown import crown as build_crown
 from tower_glass import curtain, glazing, office_falloff
@@ -19,7 +20,7 @@ from tower_base import lower_details, radius as base_radius
 OFFICE = 4.2
 MODULE = OFFICE * 8
 COIN_LEVEL = 113.4
-DECKS = [117.6 + MODULE * i for i in range(9)]
+DECKS = [117.6 + MODULE * i for i in range(variant.LEVELS)]
 DECK_RADIUS = 26.8
 NOTCH = 2.5
 
@@ -171,9 +172,10 @@ def build(night=True):
                 [FOOT+(RIM-FOOT)*f/8 for f in range(9)], 28, NOTCH)
         ledge(module, p, z+MODULE, DECK_RADIUS, NOTCH)
         ornaments(module, p, z+MODULE)
-        if idx == 7:
+        if idx == len(DECKS)-2:
             light_ribbons(module, p, z, FOOT, RIM, MODULE)
         module.commit()
     crown = Part("11 · Lantern and pinnacle", coll)
     build_crown(crown, p)
+    crown.verts = [(x,y,z+variant.RISE) for x,y,z in crown.verts]
     crown.commit()

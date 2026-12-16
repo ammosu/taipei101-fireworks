@@ -10,6 +10,7 @@ from random import Random
 import numpy as np
 
 from compute import CL
+import variant
 from sparks import events, lip_flash
 from volume_shader import SHADER
 
@@ -30,12 +31,12 @@ def wind(t, alt):
 # Film override: (start, delay, order, colour, gain) of the waves which light
 # the older drifting plume. None keeps the stage-one pulses.
 GLOW = None
-MODERN = {'bar','thick','split','field','crackle','flower','strobe'}
+MODERN = {'sphere','bar','thick','split','field','crackle','flower','strobe'}
 
 
 def elements(time):
     """Each item holds position, support, RGB lighting, and extinction coefficient."""
-    for i in range(9):
+    for i in range(variant.LEVELS):
         for x,y in ((1,0),(0,1),(-1,0),(0,-1)):
             yield np.array([25.8*x,25.8*y,118.2+33.6*i]), 22., (51.,79.,93.), 0
     # The second pass over the ledges deposits slow cooling material at
@@ -61,8 +62,8 @@ def elements(time):
         yield center,radius,(0,0,0),tau
     if GLOW is not None:
         for start,delay,order,colour,gain in GLOW:
-            for i in range(9):
-                x = time-start-delay*(8-i if order=='down' else i)
+            for i in range(variant.LEVELS):
+                x = time-start-delay*(variant.LEVELS-1-i if order=='down' else i)
                 if not 0.<x<4.:
                     continue
                 pulse = (-expm1(-9.*x))*exp(-2.1*x)*gain

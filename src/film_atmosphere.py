@@ -102,7 +102,7 @@ def lamps(t):
             power *= 3.8
         elif e.style in ('field','crackle','strobe','flower'):
             power *= .22
-        elif e.style in ('bar','split','thick'):
+        elif e.style in ('bar','split','thick','sphere'):
             # Clean comets put far less light into the low cloud.
             power *= .34
         p = e.origin+np.array(e.velocity)*(-expm1(-.72*age)/.72)
